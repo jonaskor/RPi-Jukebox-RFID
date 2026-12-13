@@ -1,0 +1,6 @@
+[Unit]
+Description=Refresh the Spotify Soloist binary
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/install_spotify_soloist.sh

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # Reads the card ID or the folder name with audio files
 # from the command line (see Usage).
@@ -50,10 +50,13 @@ fi
 ###########################################################
 # Read global configuration file (and create is not exists)
 # create the global configuration file from single files - if it does not exist
+SPOTIFY_BACKEND_ENV="${SPOTIFY_BACKEND:-}"
+export SPOTIFY_BACKEND_ENV
 if [ ! -f $PATHDATA/../settings/global.conf ]; then
     . inc.writeGlobalConfig.sh
 fi
 . $PATHDATA/../settings/global.conf
+. "$PATHDATA/inc.spotifySoloist.sh"
 ###########################################################
 
 # Read configuration file
@@ -400,8 +403,19 @@ fi
 if [ "${DEBUG_rfid_trigger_play_sh}" == "TRUE" ]; then echo "# Attempting to play: $AUDIOFOLDERSPATH/$FOLDER" >> $PATHDATA/../logs/debug.log; fi
 if [ "${DEBUG_rfid_trigger_play_sh}" == "TRUE" ]; then echo "# Type of play \$VALUE: $VALUE" >> $PATHDATA/../logs/debug.log; fi
 
+# Spotify stream folders have a spotify.txt file; direct URI values can also
+# be supplied as a card shortcut or with --dir.
+SPOTIFY_URI=""
+if spotify_is_uri "$FOLDER"; then
+    SPOTIFY_URI="$FOLDER"
+elif [ "${SPOTIFY_BACKEND}" == "soloist" ] && [ -n "$FOLDER" ] && [ -f "${AUDIOFOLDERSPATH}/${FOLDER}/spotify.txt" ]; then
+    SPOTIFY_URI=$(cat "${AUDIOFOLDERSPATH}/${FOLDER}/spotify.txt")
+fi
+
 # check if $FOLDER is not empty
-if [ ! -z "$FOLDER" ]; then
+if [ -n "$SPOTIFY_URI" ]; then
+    "$PATHDATA/playout_controls.sh" -c=spotifyplay -v="$SPOTIFY_URI"
+elif [ -n "$FOLDER" ]; then
 
     # If enabled sync audio folder $FOLDER
     if [ "${SYNCSHAREDENABLED}" == "TRUE" ]; then

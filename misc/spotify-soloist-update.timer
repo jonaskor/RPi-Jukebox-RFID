@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Spotify Soloist before its 90-day expiry
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=60d
+Unit=spotify-soloist-update.service
+
+[Install]
+WantedBy=timers.target

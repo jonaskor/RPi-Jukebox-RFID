@@ -95,7 +95,7 @@ Check out the following references.
 * Audio sources
   * Local audio files
   * Download from **YouTube** directly to your Phoniebox.
-  * Support for **[Spotify](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/Spotify-FAQ)** integration.
+  * Native Spotify playback via the official **Spotify Soloist** CLI; MPD continues to handle local audio and web radio.
   * [**Podcast feature** for Phoniebox](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/MANUAL#podcasts)
 
 #### Quick install Version 2
@@ -103,7 +103,7 @@ Check out the following references.
 * Check [Installation instructions](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/INSTALL) with the [One line install script](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/INSTALL#one-line-install-command) for Raspberry Pi OS.
 * Two editions:
   * *Phoniebox Classic* supports local audio, web radio, podcasts, YouTube (download and convert), GPIO and/or RFID
-  * **MUST READ** for users of *[Phoniebox +Spotify Edition](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/Spotify-FAQ)*
+  * For native Spotify setup, install Soloist with `sudo scripts/installscripts/install_spotify_soloist.sh` and follow the [Spotify Soloist guide](docs/SPOTIFY_SOLOIST.md) for API-key setup, Connect pairing, RFID cards, and automatic binary renewal.
 * Once everything has been installed and configured, [read the manual](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/MANUAL) to change settings, register RFID cards, add audio.
 * Adding push buttons to control volume, skipping tracks, pause, play: read the [GPIO Control Readme](components/gpio_control/README.md).
 * There's also a [Complete Install Guide](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/INSTALL-COMPLETE-GUIDE)
