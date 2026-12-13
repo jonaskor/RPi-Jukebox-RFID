@@ -1,10 +1,8 @@
 # Spotify Soloist
 
 Phoniebox can play Spotify natively through Spotify's official Soloist Connect
-player. Local files, podcasts, and radio streams continue to use MPD. Spotify
-cards are routed to Soloist by default; set `settings/Spotify_Backend` to
-`mopidy` to retain the legacy Mopidy Spotify path. The `SPOTIFY_BACKEND`
-environment variable overrides that setting for a process.
+player. Local files, podcasts, and radio streams continue to use MPD. Mopidy
+and librespot are not installed or used for Spotify playback.
 
 ## Install and configure
 

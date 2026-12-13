@@ -65,20 +65,7 @@ echo " "
 echo "*** /etc/locale.gen"
 ls -lh /etc/locale.gen
 
-echo "*** /etc/mopidy/mopidy.conf"
-ls -lh /etc/mopidy/mopidy.conf
-sudo cat /etc/mopidy/mopidy.conf | grep username
-#sudo cat /etc/mopidy/mopidy.conf | grep password
-#sudo cat /etc/mopidy/mopidy.conf | grep client_id
-#sudo cat /etc/mopidy/mopidy.conf | grep client_secret 
-
-echo "*** ~/.config/mopidy/mopidy.conf"
-ls -lh ~/.config/mopidy/mopidy.conf
-sudo cat ~/.config/mopidy/mopidy.conf | grep username
-#sudo cat ~/.config/mopidy/mopidy.conf | grep password
-#sudo cat ~/.config/mopidy/mopidy.conf | grep client_id
-#sudo cat ~/.config/mopidy/mopidy.conf | grep client_secret
-
-sudo mopidyctl deps
+echo "*** Spotify Soloist"
+systemctl status spotify-soloist.service --no-pager | head -n 12
 
 echo " "

@@ -264,7 +264,7 @@ $lang['infoOsCodename'] = "Codename";
 $lang['infoOsTemperature'] = "Temperature";
 $lang['infoOsThrottle'] = "Throttling";
 $lang['infoStorageUsed'] = "Storage usage";
-$lang['infoMopidyStatus'] = "Mopidy Server Status";
+$lang['infoMopidyStatus'] = "MPD Server Status";
 $lang['infoMPDStatus'] = "MPD Server Status";
 $lang['infoDebugLogTail'] = "<b>DEBUG log file</b>: Last 40 lines";
 $lang['infoDebugLogClear'] = "Clear all content from debug.log";
@@ -293,7 +293,7 @@ $lang['manageFilesFoldersSelectDefault'] = "Pull down to select a folder and/or 
 
 $lang['manageFilesFoldersRenewDB'] = "Renew database";
 $lang['manageFilesFoldersLocalScan'] = "Scan Music Library";
-$lang['manageFilesFoldersRenewDBinfo'] = "Please scan your music library after you have uploaded new files or moved folders. The scan is not necessary to hear music, but it is necessary to see track information in the Web UI. Only new or moved files will be scanned. While the scan is running, mopidy will be stopped. After scan is complete, mopidy starts automatically. You can see the server status in the Info section.";
+$lang['manageFilesFoldersRenewDBinfo'] = "Please scan your music library after you have uploaded new files or moved folders. Only new or moved files are scanned. MPD reads the renewed database automatically. You can see the server status in the Info section.";
 
 /*
 * File search

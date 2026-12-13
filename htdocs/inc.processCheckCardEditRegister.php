@@ -171,11 +171,11 @@ if($post['delete'] == "delete") {
         $post['audiofolderNew'] = $link = str_replace(array('http://','https://','/','=','-','.', 'www','?','&'), '', $post['streamURL']);
     }
 
-    //wrong spotify url, convert to mopidy format
+    // Normalize Spotify web URLs to native Spotify URIs for Soloist.
     if((isset($post['streamURL']) && $post['streamType'] == "spotify") && (strpos($post['streamURL'], "https://open.spotify.com/") !== false)){
         $patterns = array();
         $patterns[0] = '/https\:\/\/open.spotify.com/';
-        $patterns[1] = '/\/(playlist|album|track|artist)\//';
+        $patterns[1] = '/\/(playlist|album|track|episode|show|artist)\//';
         $patterns[2] = '/(\w+)\?(.*)/';
         $replacements = array();
         $replacements[0] = 'spotify:';

@@ -43,7 +43,6 @@
 		<li><a href="cardRegisterNew.php" class="mainMenu"><i class='mdi mdi-cards-outline'></i> <?php print $lang['globalRegisterCardShort']; ?></a></li>
 		<?php
 		if ($edition == "plusSpotify") {
-		print "<li><a href='http://".$conf['local_url'].":6680/iris' class='mainMenu' target='_blank'><i class='mdi mdi-spotify'></i>".$lang['Spotify']."</a></li>";
 		}
 		?>
       </ul>
