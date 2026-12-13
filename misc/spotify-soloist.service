@@ -1,0 +1,15 @@
+[Unit]
+Description=Spotify Soloist Connect player for Phoniebox
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+EnvironmentFile=/etc/default/spotify-soloist
+ExecStart=/usr/local/bin/soloist --api-key ${SPOTIFY_API_KEY} --ws 127.0.0.1:9090
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

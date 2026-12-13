@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # This shell script contains all the functionality to control
 # playout and change volume and the like.
@@ -90,10 +90,13 @@ if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "########### SCRIPT p
 ###########################################################
 # Read global configuration file (and create if not exists)
 # create the global configuration file from single files - if it does not exist
+SPOTIFY_BACKEND_ENV="${SPOTIFY_BACKEND:-}"
+export SPOTIFY_BACKEND_ENV
 if [ ! -f ${PATHDATA}/../settings/global.conf ]; then
     . ${PATHDATA}/inc.writeGlobalConfig.sh
 fi
 . ${PATHDATA}/../settings/global.conf
+. "${PATHDATA}/inc.spotifySoloist.sh"
 ###########################################################
 
 #################################
@@ -638,7 +641,12 @@ case $COMMAND in
     playerstop)
         # stop the player
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND}" >> ${PATHDATA}/../logs/debug.log; fi
-        ${PATHDATA}/resume_play.sh -c=savepos && mpc stop
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl pause
+            spotify_clear_active_flag
+        else
+            ${PATHDATA}/resume_play.sh -c=savepos && mpc stop
+        fi
         #if [ -e $AUDIOFOLDERSPATH/playing.txt ]
         #then
         #    sudo rm $AUDIOFOLDERSPATH/playing.txt
@@ -668,7 +676,11 @@ case $COMMAND in
             rm -f $VOLFILE
         fi
 
-        mpc next
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl next
+        else
+            mpc next
+        fi
         ;;
     playerprev)
         # play previous track in playlist (==folder)
@@ -683,7 +695,11 @@ case $COMMAND in
             rm -f $VOLFILE
         fi
 
-        mpc prev
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl previous
+        else
+            mpc prev
+        fi
         ;;
     playerprevchapter)
         CURRENT_SONG_ELAPSED_MS=$(sec_to_ms "$CURRENT_SONG_ELAPSED")
@@ -723,7 +739,8 @@ case $COMMAND in
             rm -f $VOLFILE
         fi
 
-	      mpc play 1
+        spotify_pause_for_mpd
+        mpc play 1
         ;;
     playerpause)
         # toggle current track
@@ -740,25 +757,36 @@ case $COMMAND in
             # delete $VOLFILE
             rm -f $VOLFILE
         fi
-        mpc toggle
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl pause
+        else
+            mpc toggle
+        fi
         ;;
     playerpauseforce)
         # pause current track with optional delay
-        if [ -n ${VALUE} ];
+        if [ -n "${VALUE:-}" ];
         then
 	       /bin/sleep $VALUE
         fi
-        PLAYSTATE=$(echo -e "status\nclose" | nc -w 1 localhost 6600 | grep -o -P '(?<=state: ).*')
-        # Only pause when currently playing
-        # Otherwise mpc might go from "stopped" back to "pause", causing inconsitency as there is nothing to "resume"
-        if [ "$PLAYSTATE" == "play" ]
-        then
-            mpc pause
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl pause
+        else
+            PLAYSTATE=$(echo -e "status\nclose" | nc -w 1 localhost 6600 | grep -o -P '(?<=state: ).*')
+            # Only pause when currently playing; otherwise MPD may enter a
+            # paused state with nothing to resume.
+            if [ "$PLAYSTATE" == "play" ]; then
+                mpc pause
+            fi
         fi
         ;;
     playerplay)
         # play / resume current track
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "Attempting to play: $VALUE" >> ${PATHDATA}/../logs/debug.log; fi
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl play
+        else
+            spotify_pause_for_mpd
         # May be called with e.g. -v=1 to start a track in the middle of the playlist.
         # Note: the numbering of the tracks starts with 0, so -v=1 starts the second track
         # of the playlist
@@ -786,6 +814,7 @@ case $COMMAND in
         else
             #${PATHDATA}/resume_play.sh -c=resume -v=$VALUE
             mpc play $VALUE
+        fi
         fi
         ;;
     playerremove)
@@ -858,34 +887,43 @@ case $COMMAND in
             # delete $VOLFILE
             rm -f $VOLFILE
         fi
-        mpc seek 0
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl previous
+        else
+            mpc seek 0
+        fi
         ;;
     playerrepeat)
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND} value:${VALUE}" >> ${PATHDATA}/../logs/debug.log; fi
-        # repeats a single track or a playlist.
-        # Remark: If "single" is "on" but "repeat" is "off", the playout stops after the current song.
-        # This command may be called with ./playout_controls.sh -c=playerrepeat -v=single, playlist or off
-
-        case ${VALUE} in
-            single)
-                mpc repeat on
-                mpc single on
-                ;;
-            playlist)
-                mpc repeat on
-                mpc single off
-                ;;
-            *)
-                mpc repeat off
-                mpc single off
-                ;;
-        esac
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl repeat
+        else
+            # Repeats a single track or a playlist.
+            case ${VALUE} in
+                single)
+                    mpc repeat on
+                    mpc single on
+                    ;;
+                playlist)
+                    mpc repeat on
+                    mpc single off
+                    ;;
+                *)
+                    mpc repeat off
+                    mpc single off
+                    ;;
+            esac
+        fi
         ;;
     playershuffle)
         # toogles shuffle mode on/off (not only the current playlist but for the whole mpd)
         # this is why a check if "random on" has to be done for shutdown and reboot
         # This command may be called with ./playout_controls.sh -c=playershuffle
-        mpc shuffle
+        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+            soloist ctl shuffle
+        else
+            mpc shuffle
+        fi
         ;;
     playlistclear)
         # clear playlist
@@ -900,6 +938,14 @@ case $COMMAND in
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   playlistaddplay playlist name VALUE: $VALUE" >> ${PATHDATA}/../logs/debug.log; fi
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   playlistaddplay FOLDER: $FOLDER" >> ${PATHDATA}/../logs/debug.log; fi
 
+        if spotify_is_uri "${VALUE:-}"; then
+            spotify_play_uri "$VALUE"
+        elif spotify_is_uri "${FOLDER:-}"; then
+            spotify_play_uri "$FOLDER"
+        elif [[ "${SPOTIFY_BACKEND}" == "soloist" && -n "${FOLDER:-}" && -f "${AUDIO_FOLDERS_PATH}/${FOLDER}/spotify.txt" ]]; then
+            spotify_play_uri "$(cat "${AUDIO_FOLDERS_PATH}/${FOLDER}/spotify.txt")"
+        else
+            spotify_pause_for_mpd
         # NEW VERSION:
         # Read the current config file (include will execute == read)
         . "$AUDIOFOLDERSPATH/$FOLDER/folder.conf"
@@ -949,6 +995,7 @@ case $COMMAND in
         #mpc load "${VALUE//\//SLASH}" && ${PATHDATA}/shuffle_play.sh -c=shuffle_check && ${PATHDATA}/single_play.sh -c=single_check && ${PATHDATA}/resume_play.sh -c=resume
         #mpc load "${VALUE//\//SLASH}" && ${PATHDATA}/single_play.sh -c=single_check  && ${PATHDATA}/resume_play.sh -c=resume
 
+        fi
         ;;
     playlistadd)
         # add to playlist, no autoplay
@@ -958,6 +1005,7 @@ case $COMMAND in
         ;;
     playlistappend)
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND} value:${VALUE}" >> ${PATHDATA}/../logs/debug.log; fi
+        spotify_pause_for_mpd
         mpc add file://"${VALUE}"
         # Unmute if muted
         if [ -f $VOLFILE ]; then
@@ -970,6 +1018,7 @@ case $COMMAND in
         mpc play
         ;;
      playlistreset)
+         spotify_pause_for_mpd
         if [ -e $PATHDATA/../shared/audiofolders/$FOLDERPATH/lastplayed.dat ]
         then
            echo "" > $PATHDATA/../shared/audiofolders/$FOLDERPATH/lastplayed.dat
@@ -978,6 +1027,7 @@ case $COMMAND in
         ;;
     playsinglefile)
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND} value:${VALUE}" >> ${PATHDATA}/../logs/debug.log; fi
+        spotify_pause_for_mpd
         mpc clear
         mpc add file://"${VALUE}"
         mpc repeat off
@@ -991,6 +1041,9 @@ case $COMMAND in
             rm -f $VOLFILE
         fi
         mpc play
+        ;;
+    spotifyplay)
+        spotify_play_uri "$VALUE"
         ;;
     setidletime)
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND} value:${VALUE}" >> ${PATHDATA}/../logs/debug.log; fi
@@ -1058,6 +1111,7 @@ case $COMMAND in
         ;;
     randomtrack)
         #jump to a random track from the current playlist (without activating shuffle, i.e. maintaining track order)
+        spotify_pause_for_mpd
         NUM_TRACKS=$(echo -e "status\nclose" | nc -w 1 localhost 6600 | grep -o -P '(?<=playlistlength: ).*')
         dbg "NUM_TRACKS: $NUM_TRACKS"
         if(($NUM_TRACKS > 0))

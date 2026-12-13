@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # Creates a global config file from all the individual
 # files in the `settings` folder at:
@@ -63,6 +63,14 @@ if [ ! -f $PATHDATA/../settings/Playlists_Folders_Path ]; then
 fi
 # 2. then|or read value from file
 PLAYLISTSFOLDERPATH=`cat $PATHDATA/../settings/Playlists_Folders_Path`
+
+##############################################
+# Spotify backend (soloist or legacy mopidy)
+if [ ! -f "$PATHDATA/../settings/Spotify_Backend" ]; then
+    cp "$PATHDATA/../settings/Spotify_Backend.sample" "$PATHDATA/../settings/Spotify_Backend"
+    chmod 777 "$PATHDATA/../settings/Spotify_Backend"
+fi
+SPOTIFY_BACKEND=$(cat "$PATHDATA/../settings/Spotify_Backend")
 
 ##############################################
 # General RFID player control SWIPE OR PLACE
@@ -376,6 +384,7 @@ CMDSEEKBACK=`grep 'CMDSEEKBACK' $PATHDATA/../settings/rfid_trigger_play.conf|tai
 rm "${PATHDATA}/../settings/global.conf"
 echo "AUDIOFOLDERSPATH=\"${AUDIOFOLDERSPATH}\"" >> "${PATHDATA}/../settings/global.conf"
 echo "PLAYLISTSFOLDERPATH=\"${PLAYLISTSFOLDERPATH}\"" >> "${PATHDATA}/../settings/global.conf"
+echo "SPOTIFY_BACKEND=\"${SPOTIFY_BACKEND}\"" >> "${PATHDATA}/../settings/global.conf"
 echo "SWIPEORPLACE=\"${SWIPEORPLACE}\"" >> "${PATHDATA}/../settings/global.conf"
 echo "SECONDSWIPE=\"${SECONDSWIPE}\"" >> "${PATHDATA}/../settings/global.conf"
 echo "SECONDSWIPEPAUSE=\"${SECONDSWIPEPAUSE}\"" >> "${PATHDATA}/../settings/global.conf"
