@@ -90,8 +90,6 @@ if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "########### SCRIPT p
 ###########################################################
 # Read global configuration file (and create if not exists)
 # create the global configuration file from single files - if it does not exist
-SPOTIFY_BACKEND_ENV="${SPOTIFY_BACKEND:-}"
-export SPOTIFY_BACKEND_ENV
 if [ ! -f ${PATHDATA}/../settings/global.conf ]; then
     . ${PATHDATA}/inc.writeGlobalConfig.sh
 fi
@@ -307,9 +305,7 @@ case $COMMAND in
         #remove shuffle mode if active
         SHUFFLE_STATUS=$(echo -e status\\nclose | nc -w 1 localhost 6600 | grep -o -P '(?<=random: ).*')
         if [ "$SHUFFLE_STATUS" == 1 ] ; then  mpc random off; fi
-        sudo systemctl stop mopidy
-        sudo mopidyctl local scan
-        sudo systemctl start mopidy
+        mpc update
         ;;
     mute)
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND} | VOLUMEMANAGER:${VOLUMEMANAGER}" >> ${PATHDATA}/../logs/debug.log; fi
@@ -942,7 +938,7 @@ case $COMMAND in
             spotify_play_uri "$VALUE"
         elif spotify_is_uri "${FOLDER:-}"; then
             spotify_play_uri "$FOLDER"
-        elif [[ "${SPOTIFY_BACKEND}" == "soloist" && -n "${FOLDER:-}" && -f "${AUDIO_FOLDERS_PATH}/${FOLDER}/spotify.txt" ]]; then
+        elif [[ -n "${FOLDER:-}" && -f "${AUDIO_FOLDERS_PATH}/${FOLDER}/spotify.txt" ]]; then
             spotify_play_uri "$(cat "${AUDIO_FOLDERS_PATH}/${FOLDER}/spotify.txt")"
         else
             spotify_pause_for_mpd

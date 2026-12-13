@@ -3,7 +3,7 @@
 # Install Phoniebox and test it
 # Used e.g. for tests on Docker
 
-# Objective: Test installation with script using a configuration with mopidy
+# Objective: Test installation with Spotify Soloist
 
 # Print current path
 echo $PWD

@@ -14,7 +14,6 @@ esac
 echo "Proceeding and deleting."
 
 sudo rm /etc/sudoers.d/www-data
-sudo rm /etc/sudoers.d/mopidy
 
 #sudo rm /etc/samba/smb.conf
 
@@ -47,4 +46,3 @@ sudo rm /etc/systemd/system/autohotspot.service
 sudo rm /etc/mpd.conf
 sudo rm /etc/locale.gen
 sudo rm /etc/default/locale
-sudo rm /etc/mopidy/mopidy.conf

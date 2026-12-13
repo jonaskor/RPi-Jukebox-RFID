@@ -29,7 +29,7 @@ sudo chmod -R 777 ${PLAYLISTSFOLDERPATH}
 sudo chmod -R 777 $PATHDATA/../shared/shortcuts
 
 #########################################
-# wait until mopidy/MPD server is running
+# wait until the MPD server is running
 STATUS=0
 while [ "$STATUS" != "ACTIVE" ]; do STATUS=$(echo -e status\\nclose | nc -w 1 localhost 6600 | grep 'OK MPD'| sed 's/^.*$/ACTIVE/'); done
 
@@ -53,13 +53,8 @@ echo "${mpgvolume} is the mpg123 startup volume"
 /usr/bin/mpg123 -f -${mpgvolume} /home/pi/RPi-Jukebox-RFID/shared/startupsound.mp3
 
 #######################
-# re-scan music library
-# if spotify edition is installed, update via mopidy as mpc update doesnt work
-if [ "$EDITION" == "plusSpotify" ]; then
-    sudo mopidyctl local scan > /dev/null 2>&1
-else
-    mpc rescan
-fi 
+# re-scan the local MPD music library
+mpc rescan
 
 #######################
 # read out wifi config?

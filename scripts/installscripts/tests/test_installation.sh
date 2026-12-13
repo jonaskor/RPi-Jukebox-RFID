@@ -61,7 +61,6 @@ check_file_contains_string() {
         grep_option=""
     fi
 
-    # sudo is required for checking /etc/mopidy/mopidy.conf
     if [[ ! $(sudo grep -iF"${grep_option}" "${string}" "${file}") ]]; then
         echo "  ERROR: '${string}' not found in ${file}"
         ((failed_tests++))
@@ -79,7 +78,6 @@ check_file_contains_string_regex() {
         grep_option=""
     fi
 
-    # sudo is required for checking /etc/mopidy/mopidy.conf
     if [[ ! $(sudo grep -i"${grep_option}" "${string}" "${file}") ]]; then
         echo "  ERROR: '${string}' not found in ${file}"
         ((failed_tests++))
@@ -170,8 +168,7 @@ verify_conf_file() {
     else
         echo "\$SPOTinstall is set to '$SPOTinstall'"
         if [ "$SPOTinstall" == "YES" ]; then
-            check_variable "SPOTIclientid"
-            check_variable "SPOTIclientsecret"
+            check_variable "SPOTIFY_API_KEY"
         fi
     fi
     check_variable "DIRaudioFolders"
@@ -338,7 +335,6 @@ verify_apt_packages() {
     local jukebox_dir="$1"
     local packages=$(call_with_args_from_file "${jukebox_dir}"/packages.txt echo)
     local packages_raspberrypi=$(call_with_args_from_file "${jukebox_dir}"/packages-raspberrypi.txt echo)
-    local packages_spotify=$(call_with_args_from_file "${jukebox_dir}"/packages-spotify.txt echo)
     local packages_autohotspot_dhcpcd=$(call_with_args_from_file "${jukebox_dir}"/packages-autohotspot_dhcpcd.txt echo)
     local packages_autohotspot_NetworkManager=$(call_with_args_from_file "${jukebox_dir}"/packages-autohotspot_NetworkManager.txt echo)
 
@@ -347,11 +343,6 @@ verify_apt_packages() {
     printf "\nTESTING apt packages...\n\n"
 
     # also check for spotify packages if it has been installed
-    if [[ "${SPOTinstall}" == "YES" ]]; then
-        packages="${packages} ${packages_spotify}"
-        # not yet available on apt.mopidy.com, so install manually
-        packages="${packages} gst-plugin-spotify"
-    fi
 
     if [[ "$AUTOHOTSPOTconfig" == "YES" ]]; then
         if [[ $(is_dhcpcd_enabled) == true ]]; then
@@ -394,7 +385,6 @@ verify_apt_packages() {
 verify_pip_packages() {
     local jukebox_dir="$1"
     local modules=$(call_with_args_from_file "${jukebox_dir}"/requirements.txt echo)
-    local modules_spotify=$(call_with_args_from_file "${jukebox_dir}"/requirements-spotify.txt echo)
     local modules_pn532=$(call_with_args_from_file "${jukebox_dir}"/components/rfid-reader/PN532/requirements.txt echo)
     local modules_rc522=$(call_with_args_from_file "${jukebox_dir}"/components/rfid-reader/RC522/requirements.txt echo)
     local deviceName="${jukebox_dir}"/scripts/deviceName.txt
@@ -404,9 +394,6 @@ verify_pip_packages() {
     printf "\nTESTING pip modules...\n\n"
 
     # also check for spotify pip modules if it has been installed
-    if [[ "${SPOTinstall}" == "YES" ]]; then
-        modules="${modules} ${modules_spotify}"
-    fi
 
     if [[ -f "${deviceName}" ]]; then
         # RC522 reader is used
@@ -479,21 +466,10 @@ verify_systemd_services() {
 
 verify_spotify_config() {
     if [[ "${SPOTinstall}" == "YES" ]]; then
-        local mopidy_conf="/etc/mopidy/mopidy.conf"
-
         printf "\nTESTING spotify config...\n\n"
-
-        check_file_contains_string "client_id = ${SPOTIclientid}" "${mopidy_conf}"
-        check_file_contains_string "client_secret = ${SPOTIclientsecret}" "${mopidy_conf}"
-        check_file_contains_string "media_dir = ${DIRaudioFolders}" "${mopidy_conf}"
-        check_file_contains_string "mopidy ALL=NOPASSWD: /usr/local/lib/python" "/etc/sudoers.d/mopidy" allowPartCheck
-        check_file_contains_string "/dist-packages/mopidy_iris/system.sh" "/etc/sudoers.d/mopidy" allowPartCheck
-        check_chmod_chown 440 root root "/etc/sudoers.d/" "mopidy"
-
-        # check that mopidy service is enabled
-        check_service_enablement mopidy enabled
-        # check that mpd service is disabled
-        check_service_enablement mpd disabled
+        check_file_contains_string "SPOTIFY_API_KEY=" "/etc/default/spotify-soloist"
+        check_service_enablement spotify-soloist.service enabled
+        check_service_enablement mpd enabled
     fi
 }
 
@@ -507,10 +483,8 @@ verify_mpd_config() {
 
     check_chmod_chown 640 mpd audio "/etc" "mpd.conf"
 
-    # check that mpd service is enabled, when Spotify support is not installed
-    if [[ "${SPOTinstall}" == "NO" ]]; then
-        check_service_enablement mpd enabled
-    fi
+    # MPD is always the local audio backend, including Spotify installations.
+    check_service_enablement mpd enabled
 }
 
 verify_folder_access() {

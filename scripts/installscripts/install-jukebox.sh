@@ -591,12 +591,7 @@ config_spotify() {
 # to make sure all your hardware works.
 #
 # If you want to include Spotify, MUST have your
-# credentials ready:
-#
-# * username
-# * password
-# * client_id
-# * client_secret
+# Soloist API key ready.
 
 "
     read -rp "Do you want to enable Spotify? [y/N] " response
@@ -606,23 +601,16 @@ config_spotify() {
             clear
             echo "#####################################################
 #
-# CREDENTIALS for Spotify
+# CREDENTIALS for Spotify Soloist
 #
-# Requires Spotify username, password, client_id and client_secret
-# to get connection to Spotify.
+# Requires a Spotify for Developers Soloist API key.
 #
-# (Note: You need a device with browser to generate ID and SECRET)
-#
-# Please go to this website:
-# https://www.mopidy.com/authenticate/
-# and follow the instructions.
-#
-# Your credential will appear on the site below the login button.
-# Please note your client_id and client_secret!
+# Create an app and obtain the API key at:
+# https://developer.spotify.com/documentation/soloist
 #
 "
-            read -rp "Type your client_id: " SPOTIclientid
-            read -rp "Type your client_secret: " SPOTIclientsecret
+            read -rsp "Type your Spotify Soloist API key: " SPOTIFY_API_KEY
+            echo
             ;;
         *)
             SPOTinstall=NO
@@ -632,8 +620,7 @@ config_spotify() {
     # append variables to config file
     {
         echo "SPOTinstall=\"$(_escape_for_shell "$SPOTinstall")\"";
-        echo "SPOTIclientid=\"$(_escape_for_shell "$SPOTIclientid")\"";
-        echo "SPOTIclientsecret=\"$(_escape_for_shell "$SPOTIclientsecret")\""
+        echo "SPOTIFY_API_KEY=\"$(_escape_for_shell "${SPOTIFY_API_KEY:-}")\"";
     } >> "${HOME_DIR}/PhonieboxInstall.conf"
     read -rp "Hit ENTER to proceed to the next step." INPUT
 }
@@ -755,8 +742,7 @@ check_config_file() {
         echo "ERROR: \$SPOTinstall is missing or not set!" && fail=true
     else
         if [ "$SPOTinstall" == "YES" ]; then
-            check_variable "SPOTIclientid"
-            check_variable "SPOTIclientsecret"
+            check_variable "SPOTIFY_API_KEY"
         fi
     fi
     check_variable "DIRaudioFolders"
@@ -951,35 +937,26 @@ install_main() {
     # Remove excluded libs, if installed - see https://github.com/MiczFlor/RPi-Jukebox-RFID/pull/2469
     ${pip_uninstall} -r "${jukebox_dir}"/requirements-excluded.txt
 
-    # Install required spotify packages
+    # Remove legacy Spotify receivers. Local audio remains on MPD.
+    sudo systemctl stop mopidy librespot 2>/dev/null || true
+    sudo systemctl disable mopidy librespot 2>/dev/null || true
+    sudo ${apt_get} purge -y mopidy 2>/dev/null || true
+    sudo ${apt_get} purge -y librespot 2>/dev/null || true
+    sudo rm -f /etc/apt/preferences.d/mopidy
+    sudo rm -f /etc/apt/sources.list.d/mopidy.list
+    sudo rm -f /etc/apt/keyrings/mopidy-archive-keyring.gpg
+    sudo rm -f /etc/sudoers.d/mopidy
+    sudo rm -rf /etc/mopidy
+    sudo python3 -m pip uninstall -y Mopidy-Spotify Mopidy-Iris Mopidy-Local Mopidy-MPD 2>/dev/null || true
+
     if [ "${SPOTinstall}" == "YES" ]; then
-        echo "Installing dependencies for Spotify support..."
-        # keep major verson 3 of mopidy
-        echo -e "Package: mopidy\nPin: version 3.*\nPin-Priority: 1001" | sudo tee /etc/apt/preferences.d/mopidy
-
-        sudo wget -q -O /etc/apt/keyrings/mopidy-archive-keyring.gpg https://apt.mopidy.com/mopidy.gpg
-        sudo wget -q -O /etc/apt/sources.list.d/mopidy.list https://apt.mopidy.com/${OS_CODENAME}.list
-
-        ${apt_get} update
-        ${apt_get} upgrade
-        call_with_args_from_file "${jukebox_dir}"/packages-spotify.txt ${apt_get} ${allow_downgrades} install
-
-        # not yet available on apt.mopidy.com, so install manually
-        local arch=$(dpkg --print-architecture)
-        local gst_plugin_spotify_name="gst-plugin-spotify_0.15.0.alpha.1-4_${arch}.deb"
-        wget -q https://github.com/kingosticks/gst-plugins-rs-build/releases/download/gst-plugin-spotify_0.15.0-alpha.1-4/${gst_plugin_spotify_name}
-        ${apt_get} install ./${gst_plugin_spotify_name}
-        sudo rm -f ${gst_plugin_spotify_name}
-
-        # Install necessary Python packages
-        ${pip_install} -r "${jukebox_dir}"/requirements-spotify.txt
-
-        local sudoers_mopidy="/etc/sudoers.d/mopidy"
-        # Include 'python' in the command to make testing later on easier. If this command fails it will not be included in the file.
-        local python_version=$(python -c 'import sys; print("python{}.{}".format(sys.version_info.major, sys.version_info.minor))')
-        echo "mopidy ALL=NOPASSWD: /usr/local/lib/${python_version}/dist-packages/mopidy_iris/system.sh" | sudo tee "${sudoers_mopidy}" > /dev/null
-        sudo chown root:root "${sudoers_mopidy}"
-        sudo chmod 440 "${sudoers_mopidy}"
+        echo "Installing Spotify Soloist..."
+        sudo install -d -o root -g root -m 755 /etc/default
+        if [ -n "${SPOTIFY_API_KEY:-}" ]; then
+            printf 'SPOTIFY_API_KEY=%q\n' "${SPOTIFY_API_KEY}" | sudo tee /etc/default/spotify-soloist >/dev/null
+            sudo chmod 600 /etc/default/spotify-soloist
+        fi
+        sudo bash "${jukebox_dir}/scripts/installscripts/install_spotify_soloist.sh"
     fi
 
     # always build lgpio as the pypi binaries are incomplete (armv6, python3.13) or broken (bullseye)
@@ -1091,24 +1068,10 @@ install_main() {
     sudo chmod 640 "${mpd_conf}"
 
 
-    # Spotify config
+    # Spotify Soloist configuration
     if [ "${SPOTinstall}" == "YES" ]; then
-        echo "Configuring Spotify support..."
-        local mopidy_conf="/etc/mopidy/mopidy.conf"
-        sudo systemctl disable mpd
-        sudo systemctl stop mpd
-        sudo systemctl enable mopidy
-        sudo systemctl stop mopidy
-        # Install Config Files
-        sudo cp "${jukebox_dir}"/misc/sampleconfigs/locale.gen.sample /etc/locale.gen
-        sudo cp "${jukebox_dir}"/misc/sampleconfigs/locale.sample /etc/default/locale
-        sudo locale-gen
-        sudo cp "${jukebox_dir}"/misc/sampleconfigs/mopidy.conf.sample "${mopidy_conf}"
-        # Change vars to match install config
-        sudo sed -i 's|%spotify_client_id%|'"$(escape_for_sed "$SPOTIclientid")"'|' "${mopidy_conf}"
-        sudo sed -i 's|%spotify_client_secret%|'"$(escape_for_sed "$SPOTIclientsecret")"'|' "${mopidy_conf}"
-        # for $DIRaudioFolders using | as alternate regex delimiter because of the folder path slash
-        sudo sed -i 's|%DIRaudioFolders%|'"$(escape_for_sed "$DIRaudioFolders")"'|' "${mopidy_conf}"
+        echo "Configuring Spotify Soloist..."
+        sudo systemctl enable --now mpd
     fi
 
     # GPIO-Control

@@ -189,7 +189,7 @@ $lang['infoOsCodename'] = "Codenaam";
 $lang['infoOsTemperature'] = "Temperatuur";
 $lang['infoOsThrottle'] = "Beperking";
 $lang['infoStorageUsed'] = "Opslag gebruik";
-$lang['infoMopidyStatus'] = "Mopidy Server Status";
+$lang['infoMopidyStatus'] = "MPD Server Status";
 $lang['infoMPDStatus'] = "MPD Server Status";
 $lang['infoAudioActive'] = "Enabled Audio Devices";
 $lang['infoBluetoothStatus'] = "Bluetooth Status";
@@ -215,7 +215,7 @@ $lang['manageFilesFoldersSelectDefault'] = "Trek naar beneden om een ​​map t
 
 $lang['manageFilesFoldersRenewDB'] = "Database vernieuwen";
 $lang['manageFilesFoldersLocalScan'] = "Scan muziekbibliotheek";
-$lang['manageFilesFoldersRenewDBinfo'] = "Scan uw muziekbibliotheek na het uploaden van nieuwe bestanden of het verplaatsen van mappen. De scan is niet nodig om muziek te horen, maar het is noodzakelijk om nummerinformatie te zien in de Web UI. Alleen nieuwe of verplaatste bestanden worden gescand. Terwijl de scan wordt uitgevoerd, wordt mopidy gestopt. Nadat de scan is voltooid, start de mopidy automatisch. U kunt de serverstatus zien in het gedeelte Info.";
+$lang['manageFilesFoldersRenewDBinfo'] = "Scan uw muziekbibliotheek na het uploaden van nieuwe bestanden of het verplaatsen van mappen. Alleen nieuwe of verplaatste bestanden worden gescand. MPD leest de vernieuwde database automatisch. U kunt de serverstatus zien in het gedeelte Info.";
 
 $lang['searchTitle'] = "Zoeken naar audiobestanden";
 $lang['searchExample'] = "z.B. Moonlight";

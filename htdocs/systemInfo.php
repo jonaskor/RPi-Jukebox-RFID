@@ -141,11 +141,11 @@ $rpi_throttle = checkRpiThrottle();
           <label class="col-md-4 control-label" for="">
 		  <?php
 		  if ($edition == "classic") {
-			  print $lang['infoMPDStatus']."</label> 
+			  print $lang['infoMPDStatus']."</label>
 		  <div id='mpdstatus'></div>";
 		  } elseif ($edition == "plusSpotify") {
-			  print $lang['infoMopidyStatus']."</label> 
-		  <div id='mopidystatus'></div>";
+			  print $lang['infoMPDStatus']."</label>
+		  <div id='mpdstatus'></div>";
 		  }
 		  ?>
 		</div>
@@ -170,9 +170,9 @@ $(document).ready(function() {
 } elseif ($edition == "plusSpotify") {
 	print "<script>
 $(document).ready(function() {
-    $('#mopidystatus').load('ajax.loadMopidyStatus.php');
+    $('#mpdstatus').load('ajax.loadMPDStatus.php');
     var refreshId = setInterval(function() {
-        $('#mopidystatus').load('ajax.loadMopidyStatus.php?' + 1*new Date());
+        $('#mpdstatus').load('ajax.loadMPDStatus.php?' + 1*new Date());
     }, 5000);
 });
 
