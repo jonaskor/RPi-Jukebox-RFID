@@ -51,7 +51,9 @@ URLs are normalized to Spotify URIs before playback.
 
 Phoniebox stops MPD before starting Soloist. When local MPD playback starts,
 Soloist is paused first. GPIO buttons and Web UI transport commands are routed
-to Soloist while a Spotify item is active.
+to Soloist while a Spotify item is active, including playback started directly
+from Spotify Connect. If Soloist is unavailable, or local MPD is actively
+playing while Soloist is paused, controls continue to use MPD.
 
 ## Binary renewal
 

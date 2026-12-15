@@ -527,6 +527,17 @@ verify_folder_access() {
     ((tests++))
 }
 
+verify_spotify_control_detection() {
+    printf "\nTESTING Spotify Connect control detection...\n\n"
+    if bash "${PATHDATA}/test_spotify_soloist_controls.sh"; then
+        ((tests++))
+    else
+        echo "  ERROR: Spotify Connect control detection tests failed"
+        ((tests++))
+        ((failed_tests++))
+    fi
+}
+
 main() {
     printf "\nTesting installation:\n"
     verify_installation_exitcode
@@ -539,6 +550,7 @@ main() {
     verify_systemd_services
     verify_mpd_config
     verify_spotify_config
+    verify_spotify_control_detection
     verify_autohotspot_settings
     verify_folder_access "${JUKEBOX_HOME_DIR}"
 }

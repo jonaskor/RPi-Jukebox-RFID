@@ -637,8 +637,8 @@ case $COMMAND in
     playerstop)
         # stop the player
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "   ${COMMAND}" >> ${PATHDATA}/../logs/debug.log; fi
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl pause
+        if spotify_is_active; then
+            spotify_ctl pause
             spotify_clear_active_flag
         else
             ${PATHDATA}/resume_play.sh -c=savepos && mpc stop
@@ -672,8 +672,8 @@ case $COMMAND in
             rm -f $VOLFILE
         fi
 
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl next
+        if spotify_is_active; then
+            spotify_ctl next
         else
             mpc next
         fi
@@ -691,8 +691,8 @@ case $COMMAND in
             rm -f $VOLFILE
         fi
 
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl previous
+        if spotify_is_active; then
+            spotify_ctl prev
         else
             mpc prev
         fi
@@ -753,8 +753,8 @@ case $COMMAND in
             # delete $VOLFILE
             rm -f $VOLFILE
         fi
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl pause
+        if spotify_is_active; then
+            spotify_ctl pause
         else
             mpc toggle
         fi
@@ -765,8 +765,8 @@ case $COMMAND in
         then
 	       /bin/sleep $VALUE
         fi
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl pause
+        if spotify_is_active; then
+            spotify_ctl pause
         else
             PLAYSTATE=$(echo -e "status\nclose" | nc -w 1 localhost 6600 | grep -o -P '(?<=state: ).*')
             # Only pause when currently playing; otherwise MPD may enter a
@@ -779,8 +779,8 @@ case $COMMAND in
     playerplay)
         # play / resume current track
         if [ "${DEBUG_playout_controls_sh}" == "TRUE" ]; then echo "Attempting to play: $VALUE" >> ${PATHDATA}/../logs/debug.log; fi
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl play
+        if spotify_is_active; then
+            spotify_ctl play
         else
             spotify_pause_for_mpd
         # May be called with e.g. -v=1 to start a track in the middle of the playlist.
@@ -883,8 +883,8 @@ case $COMMAND in
             # delete $VOLFILE
             rm -f $VOLFILE
         fi
-        if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
-            soloist ctl previous
+        if spotify_is_active; then
+            spotify_ctl prev
         else
             mpc seek 0
         fi
