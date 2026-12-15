@@ -1,11 +1,11 @@
 # Test trigger
 # Library dependencies for the python code.  You need to install these with
-# `sudo python3 -m pip install --upgrade --force-reinstall -r requirements.txt` before you can run this.
+# `sudo python3 -m pip install --upgrade -r requirements.txt` before you can run this.
+# Debian's python3-evdev package provides the evdev module.
 
 #### ESSENTIAL LIBRARIES FOR MAIN FUNCTIONALITY ####
 
 # related libraries.
-evdev
 git+https://github.com/lthiery/SPI-Py.git#egg=spi-py
 yt-dlp
 pyserial

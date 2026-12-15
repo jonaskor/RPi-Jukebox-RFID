@@ -6,28 +6,35 @@ and librespot are not installed or used for Spotify playback.
 
 ## Install and configure
 
-1. Install the official binary and systemd units:
+1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
+   and obtain the Soloist API key from the [Soloist documentation](https://developer.spotify.com/documentation/soloist).
+   Create the root-only key file:
+
+   ```bash
+   sudo install -o root -g root -m 600 /dev/null /etc/default/spotify-soloist
+   sudo nano /etc/default/spotify-soloist
+   ```
+
+   Put the key in the file as a plain value (without quotes):
+
+   ```bash
+   SPOTIFY_API_KEY=your_api_key
+   ```
+
+2. Install the binary, PipeWire, and the systemd units:
 
    ```bash
    sudo scripts/installscripts/install_spotify_soloist.sh
    ```
 
    The installer downloads the matching ARM binary directly from Spotify's
-   CDN. Spotify does not permit redistributing the binary.
-2. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-   and obtain the Soloist API key from the [Soloist documentation](https://developer.spotify.com/documentation/soloist).
-   Put the key in `/etc/default/spotify-soloist`:
-
-   ```bash
-   SPOTIFY_API_KEY=your_api_key
-   ```
-
-   Keep this file root-readable only; the installer creates it with mode 600.
-   Then start the service:
-
-   ```bash
-   sudo systemctl start spotify-soloist.service
-   ```
+   CDN, stores the API key in Soloist's private state directory, and configures
+   PipeWire and WirePlumber for the `pi` user. Spotify does not permit
+   redistributing the binary.
+   The binary must be compatible with the installed userspace, not just the
+   kernel architecture; on a 32-bit Bookworm installation Spotify's current
+   ARM32 build may require a newer glibc. The installer checks the binary
+   before replacing an existing one and exits if it cannot run.
 
 3. On a smartphone signed into the Spotify account, open Spotify's Connect
    device picker and select the Phoniebox. Play something once to complete
@@ -60,6 +67,10 @@ sudo scripts/installscripts/install_spotify_soloist.sh
 Check service and renewal status with:
 
 ```bash
-sudo systemctl status spotify-soloist.service
+sudo systemctl is-active spotify-soloist.service
 sudo systemctl list-timers spotify-soloist-update.timer
 ```
+
+The `systemctl status` output may include process arguments; do not share it
+without checking for secrets. To inspect Soloist logs, use
+`sudo journalctl -u spotify-soloist.service -b --no-pager`.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# see https://github.com/MiczFlor/RPi-Jukebox-RFID for details
+# see https://github.com/jonaskor/RPi-Jukebox-RFID for details
 #
 # NOTE: Running automated install (without interaction):
 # Each install creates a file called PhonieboxInstall.conf
@@ -8,8 +8,8 @@
 # You can install the Phoniebox using such a config file
 # which means you don't need to run the interactive install:
 #
-# 1. download the install file from github
-#    https://github.com/MiczFlor/RPi-Jukebox-RFID/tree/master/scripts/installscripts
+# 1. download the installer from the matching repository branch
+#    https://raw.githubusercontent.com/jonaskor/RPi-Jukebox-RFID/develop/scripts/installscripts/install-jukebox.sh
 # 2. make the file executable: chmod +x
 # 3. place the PhonieboxInstall.conf in the folder $HOME
 # 4. run the installscript with option -a like this:
@@ -17,8 +17,8 @@
 
 # The absolute path to the folder which contains this script
 PATHDATA="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-GIT_BRANCH=${GIT_BRANCH:-master}
-GIT_URL=${GIT_URL:-https://github.com/MiczFlor/RPi-Jukebox-RFID.git}
+GIT_BRANCH=${GIT_BRANCH:-develop}
+GIT_URL=${GIT_URL:-https://github.com/jonaskor/RPi-Jukebox-RFID.git}
 
 DATETIME=$(date +"%Y%m%d_%H%M%S")
 
@@ -819,7 +819,7 @@ install_main() {
     local jukebox_dir="$1"
     local apt_get="sudo apt-get -qq --yes"
     local allow_downgrades="--allow-downgrades --allow-remove-essential --allow-change-held-packages"
-    local pip_install="sudo python3 -m pip install --upgrade --force-reinstall -q"
+    local pip_install="sudo python3 -m pip install --upgrade -q"
     local pip_uninstall="sudo python3 -m pip uninstall -y -q"
 
     clear
@@ -894,7 +894,24 @@ install_main() {
     # Get github code. git must be installed before, even if defined in packages.txt!
     ${apt_get} install git
     cd "${HOME_DIR}"
-    git clone ${GIT_URL} --branch "${GIT_BRANCH}"
+    if ! git clone "${GIT_URL}" --branch "${GIT_BRANCH}"; then
+        echo "ERROR: Could not clone ${GIT_URL} (${GIT_BRANCH})." >&2
+        exit 1
+    fi
+
+    if [[ "${SPOTinstall}" == "YES" ]]; then
+        for required_file in \
+            "${jukebox_dir}/scripts/installscripts/install_spotify_soloist.sh" \
+            "${jukebox_dir}/misc/spotify-soloist.service" \
+            "${jukebox_dir}/misc/spotify-soloist-update.service" \
+            "${jukebox_dir}/misc/spotify-soloist-update.timer"; do
+            if [[ ! -f "${required_file}" ]]; then
+                echo "ERROR: Spotify was selected, but the cloned Phoniebox source is missing ${required_file}." >&2
+                echo "Use a repository/branch that contains the Soloist installer and matching unit files." >&2
+                exit 1
+            fi
+        done
+    fi
 
     source "${jukebox_dir}"/scripts/helperscripts/inc.helper.sh
     source "${jukebox_dir}"/scripts/helperscripts/inc.networkHelper.sh
@@ -908,6 +925,10 @@ install_main() {
     fi
 
     call_with_args_from_file "${jukebox_dir}"/packages.txt ${apt_get} ${allow_downgrades} install
+    if ! python3 -c 'import evdev' >/dev/null 2>&1; then
+        echo "ERROR: python3-evdev is not importable after package installation." >&2
+        exit 1
+    fi
 
     # in the docker test env fiddling with resolv.conf causes issues, see https://stackoverflow.com/a/60576223
     if [ "$DOCKER_RUNNING" != "true" ]; then
@@ -952,11 +973,13 @@ install_main() {
     if [ "${SPOTinstall}" == "YES" ]; then
         echo "Installing Spotify Soloist..."
         sudo install -d -o root -g root -m 755 /etc/default
-        if [ -n "${SPOTIFY_API_KEY:-}" ]; then
-            printf 'SPOTIFY_API_KEY=%q\n' "${SPOTIFY_API_KEY}" | sudo tee /etc/default/spotify-soloist >/dev/null
-            sudo chmod 600 /etc/default/spotify-soloist
-        fi
-        sudo bash "${jukebox_dir}/scripts/installscripts/install_spotify_soloist.sh"
+        printf 'SPOTIFY_API_KEY=%s\n' "${SPOTIFY_API_KEY:-}" | sudo tee /etc/default/spotify-soloist >/dev/null
+        sudo chmod 600 /etc/default/spotify-soloist
+        sudo env DOCKER_RUNNING="${DOCKER_RUNNING:-false}" \
+            bash "${jukebox_dir}/scripts/installscripts/install_spotify_soloist.sh" || {
+            echo "ERROR: Spotify Soloist installation failed; Phoniebox setup is incomplete." >&2
+            exit 1
+        }
     fi
 
     # always build lgpio as the pypi binaries are incomplete (armv6, python3.13) or broken (bullseye)
@@ -966,7 +989,10 @@ install_main() {
 
     # Install more required packages
     echo "Installing additional Python packages..."
-    ${pip_install} -r "${jukebox_dir}"/requirements.txt
+    ${pip_install} -r "${jukebox_dir}"/requirements.txt || {
+        echo "ERROR: Python requirements installation failed; Phoniebox setup is incomplete." >&2
+        exit 1
+    }
 
 
     samba_config
@@ -1076,7 +1102,10 @@ install_main() {
 
     # GPIO-Control
     if [[ "${GPIOconfig}" == "YES" ]]; then
-        ${pip_install} -r "${jukebox_dir}"/requirements-GPIO.txt
+        ${pip_install} -r "${jukebox_dir}"/requirements-GPIO.txt || {
+            echo "ERROR: GPIO Python requirements installation failed; Phoniebox setup is incomplete." >&2
+            exit 1
+        }
         sudo systemctl enable phoniebox-gpio-control.service
         if [[ ! -f "${jukebox_dir}"/settings/gpio_settings.ini ]]; then
             cp "${jukebox_dir}"/misc/sampleconfigs/gpio_settings.ini.sample "${jukebox_dir}"/settings/gpio_settings.ini
@@ -1332,17 +1361,17 @@ register_rfid_reader() {
                     case $opt in
                         "USB-Reader (e.g. Neuftech)")
                             cd "${jukebox_dir}"/scripts/ || exit
-                            python3 RegisterDevice.py
-                            sudo chown pi:www-data "${jukebox_dir}"/scripts/deviceName.txt
-                            sudo chmod 644 "${jukebox_dir}"/scripts/deviceName.txt
+                            python3 RegisterDevice.py || return 1
+                            sudo chown pi:www-data "${jukebox_dir}"/scripts/deviceName.txt || return 1
+                            sudo chmod 644 "${jukebox_dir}"/scripts/deviceName.txt || return 1
                             break
                             ;;
                         "RC522")
-                            bash "${jukebox_dir}"/components/rfid-reader/RC522/setup_rc522.sh
+                            bash "${jukebox_dir}"/components/rfid-reader/RC522/setup_rc522.sh || return 1
                             break
                             ;;
                         "PN532")
-                            bash "${jukebox_dir}"/components/rfid-reader/PN532/setup_pn532.sh
+                            bash "${jukebox_dir}"/components/rfid-reader/PN532/setup_pn532.sh || return 1
                             break
                             ;;
                         "Manual configuration")
@@ -1351,7 +1380,7 @@ register_rfid_reader() {
                             ;;
                         "Multiple RFID reader")
                             cd "${jukebox_dir}"/scripts/ || exit
-                            sudo python3 RegisterDevice.py.Multi
+                            sudo python3 RegisterDevice.py.Multi || return 1
                             break
                             ;;
                         *)
@@ -1425,9 +1454,11 @@ main() {
     sudo chown pi:www-data "${JUKEBOX_HOME_DIR}/settings/PhonieboxInstall.conf"
     sudo chmod 775 "${JUKEBOX_HOME_DIR}/settings/PhonieboxInstall.conf"
 
+    register_rfid_reader "${JUKEBOX_HOME_DIR}" || {
+        echo "ERROR: RFID reader setup failed; installation is incomplete." >&2
+        exit 1
+    }
     finished
-
-    register_rfid_reader "${JUKEBOX_HOME_DIR}"
     cleanup_and_reboot
 }
 
