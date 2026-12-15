@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
 SPOTIFY_SOLOIST_ACTIVE_FILE="${SPOTIFY_SOLOIST_ACTIVE_FILE:-/tmp/phoniebox_soloist_active}"
+SPOTIFY_SOLOIST_BIN="${SPOTIFY_SOLOIST_BIN:-/usr/local/bin/soloist}"
+SPOTIFY_SOLOIST_DATA_DIR="${SPOTIFY_SOLOIST_DATA_DIR:-}"
 
 spotify_log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d.%H:%M:%S')" "$*" >> "${PATHDATA}/../logs/debug.log"
@@ -23,6 +25,67 @@ spotify_clear_active_flag() {
     else
         sudo rm -f "$SPOTIFY_SOLOIST_ACTIVE_FILE"
     fi
+}
+
+spotify_soloist_data_dir() {
+    if [[ -n "$SPOTIFY_SOLOIST_DATA_DIR" ]]; then
+        printf '%s\n' "$SPOTIFY_SOLOIST_DATA_DIR"
+    elif [[ -d /var/lib/soloist ]]; then
+        printf '%s\n' /var/lib/soloist
+    else
+        printf '%s\n' /home/pi/.local/share/soloist
+    fi
+}
+
+spotify_ctl() {
+    if [[ ! -x "$SPOTIFY_SOLOIST_BIN" ]]; then
+        printf 'Spotify Soloist binary is not executable: %s\n' "$SPOTIFY_SOLOIST_BIN" >&2
+        return 127
+    fi
+
+    local data_dir
+    data_dir="$(spotify_soloist_data_dir)"
+    if [[ "$EUID" -eq 0 ]] && id pi >/dev/null 2>&1; then
+        runuser -u pi -- env HOME=/home/pi "$SPOTIFY_SOLOIST_BIN" ctl "$@" --data-dir "$data_dir"
+    else
+        "$SPOTIFY_SOLOIST_BIN" ctl "$@" --data-dir "$data_dir"
+    fi
+}
+
+spotify_is_active() {
+    [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]] && return 0
+
+    local now_json status mpd_status
+    now_json="$(spotify_ctl now --json 2>/dev/null)" || return 1
+    status="$(python3 -c '
+import json
+import sys
+
+try:
+    now = json.load(sys.stdin)
+except (json.JSONDecodeError, TypeError):
+    sys.exit(1)
+
+item = now.get("item")
+has_item = bool(item) and (
+    isinstance(item, str)
+    or (isinstance(item, dict) and bool(item.get("uri") or item.get("id")))
+)
+if now.get("is_active") is False or not has_item:
+    sys.exit(1)
+
+status = now.get("status")
+if status in ("playing", "paused"):
+    print(status)
+else:
+    sys.exit(1)
+' <<< "$now_json")" || return 1
+
+    if [[ "$status" == "paused" ]]; then
+        mpd_status="$(mpc status 2>/dev/null)" || mpd_status=""
+        [[ "$mpd_status" == *"[playing]"* ]] && return 1
+    fi
+    return 0
 }
 
 spotify_normalize_uri() {
@@ -75,12 +138,12 @@ spotify_play_uri() {
     mpc stop >/dev/null 2>&1 || true
 
     spotify_log "Activating Soloist Connect device"
-    if ! soloist ctl activate; then
+    if ! spotify_ctl activate; then
         spotify_log "Soloist activation failed for ${uri}"
         return 1
     fi
     spotify_log "Starting Soloist playback: ${uri}"
-    if ! soloist ctl play "$uri"; then
+    if ! spotify_ctl play "$uri"; then
         spotify_log "Soloist playback failed for ${uri}"
         return 1
     fi
@@ -92,9 +155,9 @@ spotify_play_uri() {
 }
 
 spotify_pause_for_mpd() {
-    if [[ -e "$SPOTIFY_SOLOIST_ACTIVE_FILE" ]]; then
+    if spotify_is_active; then
         spotify_log "Pausing Soloist before local MPD playback"
-        soloist ctl pause >/dev/null 2>&1 || true
+        spotify_ctl pause >/dev/null 2>&1 || true
         spotify_clear_active_flag
     fi
 }

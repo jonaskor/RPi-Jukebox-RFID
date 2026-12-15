@@ -52,7 +52,7 @@ This is a work in progress so expect things to fail or being flaky.
       cd /home/pi/
       cp /code/scripts/installscripts/install-jukebox.sh /home/pi/
       # set GIT_URL and GIT_BRANCH appropriately to your checkout
-      bash GIT_URL=https://github.com/MiczFlor/RPi-Jukebox-RFID.git GIT_BRANCH=main install-jukebox.sh
+      GIT_URL=https://github.com/jonaskor/RPi-Jukebox-RFID.git GIT_BRANCH=develop bash install-jukebox.sh
     ```
 
     > [!NOTE]

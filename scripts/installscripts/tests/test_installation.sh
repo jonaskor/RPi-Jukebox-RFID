@@ -421,6 +421,14 @@ verify_pip_packages() {
         ((tests++))
     done
 
+    if python3 -c 'import evdev' >/dev/null 2>&1; then
+        echo "  evdev is importable"
+    else
+        echo "  ERROR: Python module evdev is not importable"
+        ((failed_tests++))
+    fi
+    ((tests++))
+
     for module in ${modules_excluded}
     do
         if [[ $(echo "${pip_list_installed}" | grep -i "${module}") ]]; then
@@ -468,7 +476,20 @@ verify_spotify_config() {
     if [[ "${SPOTinstall}" == "YES" ]]; then
         printf "\nTESTING spotify config...\n\n"
         check_file_contains_string "SPOTIFY_API_KEY=" "/etc/default/spotify-soloist"
-        check_service_enablement spotify-soloist.service enabled
+        check_file_contains_string "device-name Phoniebox" "/etc/systemd/system/spotify-soloist.service"
+        check_file_contains_string "data-dir /var/lib/soloist" "/etc/systemd/system/spotify-soloist.service"
+        check_file_contains_string "StateDirectory=soloist" "/etc/systemd/system/spotify-soloist.service"
+        check_file_contains_string "Environment=XDG_RUNTIME_DIR=/run/user/" \
+            "/etc/systemd/system/spotify-soloist.service.d/pipewire.conf"
+        if [[ "${DOCKER_RUNNING:-false}" != "true" ]]; then
+            check_service_enablement spotify-soloist.service enabled
+            check_service_enablement spotify-soloist-update.timer enabled
+            check_service_state spotify-soloist.service active
+        fi
+        if sudo grep -q -- '--api-key' /etc/systemd/system/spotify-soloist.service; then
+            echo "  ERROR: Spotify API key is exposed in the service command line"
+            ((failed_tests++))
+        fi
         check_service_enablement mpd enabled
     fi
 }
@@ -506,6 +527,17 @@ verify_folder_access() {
     ((tests++))
 }
 
+verify_spotify_control_detection() {
+    printf "\nTESTING Spotify Connect control detection...\n\n"
+    if bash "${PATHDATA}/test_spotify_soloist_controls.sh"; then
+        ((tests++))
+    else
+        echo "  ERROR: Spotify Connect control detection tests failed"
+        ((tests++))
+        ((failed_tests++))
+    fi
+}
+
 main() {
     printf "\nTesting installation:\n"
     verify_installation_exitcode
@@ -518,6 +550,7 @@ main() {
     verify_systemd_services
     verify_mpd_config
     verify_spotify_config
+    verify_spotify_control_detection
     verify_autohotspot_settings
     verify_folder_access "${JUKEBOX_HOME_DIR}"
 }

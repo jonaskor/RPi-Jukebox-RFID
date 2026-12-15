@@ -66,6 +66,6 @@ echo "*** /etc/locale.gen"
 ls -lh /etc/locale.gen
 
 echo "*** Spotify Soloist"
-systemctl status spotify-soloist.service --no-pager | head -n 12
+systemctl show spotify-soloist.service --property=ActiveState,SubState,UnitFileState --no-pager
 
 echo " "
